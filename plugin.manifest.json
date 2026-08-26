@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "1.0",
+  "id": "dev.juddisjudd.economy-addon",
+  "name": "Economy",
+  "description": "Live poe.ninja economy values: currency rates and item prices for PoE1 and PoE2.",
+  "author": "Judd",
+  "homepage": "https://github.com/juddisjudd/exilecompass-addon-economy",
+  "version": "0.1.0",
+  "kind": "addon",
+  "entry": {
+    "panel": "./dist/panel.js",
+    "data": "./data/default.json"
+  },
+  "compatibility": {
+    "app": ">=1.4.0",
+    "pluginApi": "^1.0.0"
+  },
+  "permissions": [
+    "storage.read",
+    "storage.write",
+    "game.read",
+    "network.fetch:poe.ninja",
+    "ui.panel"
+  ],
+  "contributions": {
+    "data.providers": [],
+    "view.panels": [
+      {
+        "id": "economy",
+        "title": "Economy",
+        "icon": "panel",
+        "pinDefault": true
+      }
+    ],
+    "settings.sections": [],
+    "actions.commands": []
+  }
+}

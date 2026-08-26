@@ -1,0 +1,14 @@
+{
+  "name": "@exilecompass/economy-addon",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "build": "esbuild src/panel.ts --bundle --format=esm --platform=browser --loader:.webp=dataurl --outfile=dist/panel.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0",
+    "typescript": "^5.6.2"
+  }
+}
