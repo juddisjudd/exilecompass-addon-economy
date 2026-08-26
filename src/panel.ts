@@ -12,10 +12,12 @@ import {
   type PriceTable,
 } from './ninja';
 import defaults from '../data/default.json';
-import chaosIcon from '../assets/chaos.webp';
-import divineIcon from '../assets/divine.webp';
+// Game-file art names, same ones poe.ninja's image paths end in.
+import chaosIcon from '../assets/currencyrerollrare.webp';
+import divineIcon from '../assets/currencymodvalues.webp';
+import exaltedIcon from '../assets/currencyaddmodtorare.webp';
 
-const UNIT_ICONS: Record<string, string> = { chaos: chaosIcon, divine: divineIcon };
+const UNIT_ICONS: Record<string, string> = { chaos: chaosIcon, divine: divineIcon, exalted: exaltedIcon };
 
 // poe.ninja refreshes roughly hourly; serve what we have and refresh in the
 // background once it's older than this.
@@ -251,6 +253,7 @@ const mount: MountFn = async ({ root, host }) => {
       img.src = line.icon;
       img.alt = '';
       img.loading = 'lazy';
+      img.onerror = () => img.remove();
       icon.append(img);
     }
     const name = el('div', 'ec-name');

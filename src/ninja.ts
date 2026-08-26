@@ -120,6 +120,9 @@ interface ItemOverview {
 }
 
 const NINJA = 'https://poe.ninja';
+// Exchange-overview `image` paths are relative to GGG's image CDN, not to
+// poe.ninja (where they 404); item overviews already carry full poecdn URLs.
+const POECDN = 'https://web.poecdn.com';
 
 export const UNIT_SHORT: Record<string, string> = {
   chaos: 'c',
@@ -160,13 +163,30 @@ export async function fetchTable(fetch: Fetch, game: AddonGame, league: string, 
   const path = category.kind === 'exchange' ? 'economy/exchange/current/overview' : 'economy/stash/current/item/overview';
   const url = `${NINJA}/${game}/api/${path}?league=${encodeURIComponent(league)}&type=${category.type}`;
   const lines = category.kind === 'exchange'
-    ? parseExchange(await getJson<ExchangeOverview>(fetch, url))
+    ? parseExchange(await getJson<ExchangeOverview>(fetch, url), category)
     : parseItems(await getJson<ItemOverview>(fetch, url));
   lines.sort((a, b) => b.value - a.value);
   return { game, league, categoryId: category.id, fetchedAt: Date.now(), lines };
 }
 
-function parseExchange(data: ExchangeOverview): PriceLine[] {
+// Divination cards carry no image in the API; the CDN serves their art under
+// the name with every word capitalised and punctuation dropped
+// ("House of Mirrors" → HouseOfMirrors). A few cards use other file names —
+// those images just fail to load and the panel drops them.
+function exchangeIcon(meta: CoreItem | undefined, name: string, category: Category): string | undefined {
+  if (meta?.image) return `${POECDN}${meta.image}`;
+  if (category.type === 'DivinationCard') {
+    const file = name
+      .split(/\s+/)
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+      .join('')
+      .replace(/[^A-Za-z0-9]/g, '');
+    return `${POECDN}/image/divination-card/${file}.png`;
+  }
+  return undefined;
+}
+
+function parseExchange(data: ExchangeOverview, category: Category): PriceLine[] {
   const primary = data.core?.primary ?? 'chaos';
   const secondary = data.core?.secondary;
   const rate = secondary ? data.core?.rates?.[secondary] : undefined;
@@ -177,10 +197,11 @@ function parseExchange(data: ExchangeOverview): PriceLine[] {
     .filter((l) => typeof l.primaryValue === 'number' && l.primaryValue > 0)
     .map((l) => {
       const meta = names.get(l.id);
+      const name = meta?.name ?? l.id;
       const line: PriceLine = {
         key: l.id,
-        name: meta?.name ?? l.id,
-        icon: meta?.image ? `${NINJA}${meta.image}` : undefined,
+        name,
+        icon: exchangeIcon(meta, name, category),
         value: l.primaryValue,
         unit: primary,
         change: l.sparkline?.totalChange,
