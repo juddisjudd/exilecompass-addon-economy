@@ -224,6 +224,19 @@ const mount: MountFn = async ({ root, host }) => {
   const shell = el('div', 'ec');
   root.append(shell);
 
+  // Icons go through the host's disk cache when it offers one; older hosts
+  // (and any failed fetch) fall back to the CDN URL.
+  const iconCache = new Map<string, Promise<string>>();
+  function resolveIcon(url: string): Promise<string> {
+    if (!net.fetchImage) return Promise.resolve(url);
+    let p = iconCache.get(url);
+    if (!p) {
+      p = net.fetchImage(url).catch(() => url);
+      iconCache.set(url, p);
+    }
+    return p;
+  }
+
   function unitNode(unit: string): Node {
     const src = UNIT_ICONS[unit];
     if (!src) return document.createTextNode(` ${unitLabel(unit)}`);
@@ -250,10 +263,12 @@ const mount: MountFn = async ({ root, host }) => {
     const icon = el('div');
     if (line.icon) {
       const img = el('img');
-      img.src = line.icon;
       img.alt = '';
       img.loading = 'lazy';
       img.onerror = () => img.remove();
+      void resolveIcon(line.icon).then((src) => {
+        img.src = src;
+      });
       icon.append(img);
     }
     const name = el('div', 'ec-name');
