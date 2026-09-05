@@ -49,6 +49,7 @@ export const CATEGORIES: Record<AddonGame, Category[]> = {
   ],
   poe2: [
     { id: 'currency', label: 'Currency', kind: 'exchange', type: 'Currency' },
+    { id: 'fragments', label: 'Fragments', kind: 'exchange', type: 'Fragments' },
     { id: 'runes', label: 'Runes', kind: 'exchange', type: 'Runes' },
     { id: 'essences', label: 'Essences', kind: 'exchange', type: 'Essences' },
     { id: 'soulcores', label: 'Soul Cores', kind: 'exchange', type: 'SoulCores' },
@@ -56,6 +57,8 @@ export const CATEGORIES: Record<AddonGame, Category[]> = {
     { id: 'ritual', label: 'Ritual', kind: 'exchange', type: 'Ritual' },
     { id: 'breach', label: 'Breach', kind: 'exchange', type: 'Breach' },
     { id: 'delirium', label: 'Delirium', kind: 'exchange', type: 'Delirium' },
+    { id: 'abyss', label: 'Abyss', kind: 'exchange', type: 'Abyss' },
+    { id: 'idols', label: 'Idols', kind: 'exchange', type: 'Idols' },
   ],
 };
 
@@ -149,13 +152,25 @@ async function getJson<T>(fetch: Fetch, url: string): Promise<T> {
   }
 }
 
+/**
+ * `economyLeagues` is already the live set — the retired ones sit in
+ * `oldEconomyLeagues` — and it lists the newest league first. Its `indexed`
+ * flag is not a usable filter: at a league start poe.ninja leaves the new
+ * league `false` while it is still building the index, and every hardcore
+ * league carries `false` permanently, so filtering on it left the picker
+ * offering only the league that had just ended.
+ *
+ * Standard and Hardcore are dropped instead: they are where characters land
+ * when a league ends, not economies anyone reads prices off. Same call the
+ * price-check add-on makes (its PLAN.md §2.1).
+ */
 export async function fetchLeagues(fetch: Fetch, game: AddonGame): Promise<League[]> {
-  const data = await getJson<{ economyLeagues?: { name: string; displayName?: string; indexed?: boolean }[] }>(
+  const data = await getJson<{ economyLeagues?: { name: string; displayName?: string }[] }>(
     fetch,
     `${NINJA}/${game}/api/data/index-state`,
   );
   return (data.economyLeagues ?? [])
-    .filter((l) => l.indexed !== false)
+    .filter((l) => l.name !== 'Standard' && l.name !== 'Hardcore')
     .map((l) => ({ name: l.name, displayName: l.displayName || l.name }));
 }
 

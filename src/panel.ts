@@ -143,7 +143,9 @@ const mount: MountFn = async ({ root, host }) => {
 
   // ── data ─────────────────────────────────────────────────────────────────
   async function loadLeagues(force = false): Promise<void> {
-    const key = `leagues:${state.game}`;
+    // v2: the old key can hold a list built with the dropped `indexed` filter,
+    // and its 12 h TTL would keep a new league out of the picker for half a day.
+    const key = `leagues.v2:${state.game}`;
     const cached = await readJson<{ fetchedAt: number; leagues: League[] }>(key);
     if (cached && !force && Date.now() - cached.fetchedAt < LEAGUES_TTL_MS) {
       state.leagues = cached.leagues;
