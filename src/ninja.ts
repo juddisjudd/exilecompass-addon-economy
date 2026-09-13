@@ -2,8 +2,9 @@
 // for both games. Two endpoint families exist:
 //   exchange overview  — currency-like things (currency, scarabs, essences…):
 //                        values in the league's primary currency
-//   stash item overview — item-like things (uniques, beasts, maps…): values in
-//                        chaos + divine (PoE1 only; PoE2 has no item overview)
+//   stash item overview — item-like things (uniques, tablets, maps…): chaos +
+//                        divine values on PoE1; on PoE2 the league's primary
+//                        currency, the same shape as its exchange overviews
 import type { AddonFetchResponse, AddonGame } from './types';
 
 export type Fetch = (url: string) => Promise<AddonFetchResponse>;
@@ -15,7 +16,7 @@ export interface Category {
   type: string;
 }
 
-// Verified against the live API (Aug 2026); a type that stops returning lines
+// Verified against the live API (Sep 2026); a type that stops returning lines
 // just shows an empty table, it can't break anything.
 export const CATEGORIES: Record<AddonGame, Category[]> = {
   poe1: [
@@ -33,6 +34,9 @@ export const CATEGORIES: Record<AddonGame, Category[]> = {
     { id: 'omen', label: 'Omens', kind: 'exchange', type: 'Omen' },
     { id: 'artifact', label: 'Artifacts', kind: 'exchange', type: 'Artifact' },
     { id: 'ember', label: 'Allflame Embers', kind: 'exchange', type: 'AllflameEmber' },
+    { id: 'ducat', label: 'Ducats', kind: 'exchange', type: 'Ducat' },
+    { id: 'astrolabe', label: 'Astrolabes', kind: 'exchange', type: 'Astrolabe' },
+    { id: 'crystal', label: 'Enshrouding Crystals', kind: 'exchange', type: 'EnshroudingCrystal' },
     { id: 'beast', label: 'Beasts', kind: 'item', type: 'Beast' },
     { id: 'map', label: 'Maps', kind: 'item', type: 'Map' },
     { id: 'uniquemap', label: 'Unique Maps', kind: 'item', type: 'UniqueMap' },
@@ -44,6 +48,9 @@ export const CATEGORIES: Record<AddonGame, Category[]> = {
     { id: 'uflask', label: 'Unique Flasks', kind: 'item', type: 'UniqueFlask' },
     { id: 'ujewel', label: 'Unique Jewels', kind: 'item', type: 'UniqueJewel' },
     { id: 'urelic', label: 'Unique Relics', kind: 'item', type: 'UniqueRelic' },
+    { id: 'utincture', label: 'Unique Tinctures', kind: 'item', type: 'UniqueTincture' },
+    { id: 'wombgift', label: 'Wombgifts', kind: 'item', type: 'Wombgift' },
+    { id: 'vial', label: 'Vials', kind: 'item', type: 'Vial' },
     { id: 'cluster', label: 'Cluster Jewels', kind: 'item', type: 'ClusterJewel' },
     { id: 'gem', label: 'Skill Gems', kind: 'item', type: 'SkillGem' },
   ],
@@ -53,12 +60,23 @@ export const CATEGORIES: Record<AddonGame, Category[]> = {
     { id: 'runes', label: 'Runes', kind: 'exchange', type: 'Runes' },
     { id: 'essences', label: 'Essences', kind: 'exchange', type: 'Essences' },
     { id: 'soulcores', label: 'Soul Cores', kind: 'exchange', type: 'SoulCores' },
+    { id: 'lineage', label: 'Lineage Supports', kind: 'exchange', type: 'LineageSupportGems' },
+    { id: 'uncut', label: 'Uncut Gems', kind: 'exchange', type: 'UncutGems' },
     { id: 'expedition', label: 'Expedition', kind: 'exchange', type: 'Expedition' },
     { id: 'ritual', label: 'Ritual', kind: 'exchange', type: 'Ritual' },
     { id: 'breach', label: 'Breach', kind: 'exchange', type: 'Breach' },
     { id: 'delirium', label: 'Delirium', kind: 'exchange', type: 'Delirium' },
     { id: 'abyss', label: 'Abyss', kind: 'exchange', type: 'Abyss' },
     { id: 'idols', label: 'Idols', kind: 'exchange', type: 'Idols' },
+    { id: 'verisium', label: 'Verisium', kind: 'exchange', type: 'Verisium' },
+    { id: 'tablet', label: 'Precursor Tablets', kind: 'item', type: 'PrecursorTablets' },
+    { id: 'uweapon', label: 'Unique Weapons', kind: 'item', type: 'UniqueWeapons' },
+    { id: 'uarmour', label: 'Unique Armour', kind: 'item', type: 'UniqueArmours' },
+    { id: 'uaccessory', label: 'Unique Accessories', kind: 'item', type: 'UniqueAccessories' },
+    { id: 'ujewel', label: 'Unique Jewels', kind: 'item', type: 'UniqueJewels' },
+    { id: 'ucharm', label: 'Unique Charms', kind: 'item', type: 'UniqueCharms' },
+    { id: 'uflask', label: 'Unique Flasks', kind: 'item', type: 'UniqueFlasks' },
+    { id: 'utablet', label: 'Unique Tablets', kind: 'item', type: 'UniqueTablets' },
   ],
 };
 
@@ -112,13 +130,16 @@ interface ItemOverviewLine {
   gemLevel?: number;
   gemQuality?: number;
   corrupted?: boolean;
-  chaosValue: number;
+  chaosValue?: number;
   divineValue?: number;
+  /** PoE2 only: in `core.primary`, as the exchange overviews price things. */
+  primaryValue?: number;
   listingCount?: number;
   sparkLine?: { totalChange?: number };
   detailsId?: string;
 }
 interface ItemOverview {
+  core?: { primary?: string; secondary?: string; rates?: Record<string, number> };
   lines?: ItemOverviewLine[];
 }
 
@@ -239,22 +260,33 @@ function itemDetail(l: ItemOverviewLine): string | undefined {
 }
 
 function parseItems(data: ItemOverview): PriceLine[] {
-  return (data.lines ?? [])
-    .filter((l) => typeof l.chaosValue === 'number' && l.chaosValue > 0)
-    .map((l) => {
-      const line: PriceLine = {
-        key: l.detailsId ?? String(l.id),
-        name: l.name,
-        detail: itemDetail(l),
-        icon: l.icon,
-        value: l.chaosValue,
-        unit: 'chaos',
-        change: l.sparkLine?.totalChange,
-        listings: l.listingCount,
-      };
-      if (l.divineValue && l.divineValue >= 1) line.alt = { value: l.divineValue, unit: 'divine' };
-      return line;
-    });
+  const primary = data.core?.primary;
+  const secondary = data.core?.secondary;
+  const rate = secondary ? data.core?.rates?.[secondary] : undefined;
+
+  const lines: PriceLine[] = [];
+  for (const l of data.lines ?? []) {
+    const inPrimary = primary !== undefined && typeof l.primaryValue === 'number';
+    const value = inPrimary ? l.primaryValue : l.chaosValue;
+    if (typeof value !== 'number' || value <= 0) continue;
+    const line: PriceLine = {
+      key: l.detailsId ?? String(l.id),
+      name: l.name,
+      detail: itemDetail(l),
+      icon: l.icon,
+      value,
+      unit: inPrimary ? primary : 'chaos',
+      change: l.sparkLine?.totalChange,
+      listings: l.listingCount,
+    };
+    if (inPrimary) {
+      if (secondary && rate) line.alt = { value: value * rate, unit: secondary };
+    } else if (l.divineValue && l.divineValue >= 1) {
+      line.alt = { value: l.divineValue, unit: 'divine' };
+    }
+    lines.push(line);
+  }
+  return lines;
 }
 
 export function formatValue(v: number): string {

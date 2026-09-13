@@ -15,8 +15,11 @@ Exile 2, following whichever game the overlay is set to.
 - Category tabs — PoE1: currency, fragments, scarabs, divination cards,
   essences, oils, tattoos, runegrafts, fossils, resonators, delirium orbs,
   omens, artifacts, allflame embers, beasts, maps, unique maps/weapons/armour/
-  accessories/flasks/jewels/relics, cluster jewels, skill gems. PoE2: currency,
-  runes, essences, soul cores, expedition, ritual, breach, delirium.
+  accessories/flasks/jewels/relics/tinctures, cluster jewels, skill gems,
+  ducats, astrolabes, enshrouding crystals, wombgifts, vials. PoE2: currency,
+  fragments, runes, essences, soul cores, lineage supports, uncut gems,
+  expedition, ritual, breach, delirium, abyss, idols, verisium, precursor
+  tablets, unique weapons/armour/accessories/jewels/charms/flasks/tablets.
 - Per row: icon, name (+ variant / links / tier), value in the league's main
   currency with a divine/exalted conversion, 7-day change, and a pin star.
   Pinned rows stay at the top across categories.

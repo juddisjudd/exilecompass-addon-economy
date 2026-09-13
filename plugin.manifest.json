@@ -5,7 +5,7 @@
   "description": "Live poe.ninja economy values: currency rates and item prices for PoE1 and PoE2.",
   "author": "Judd",
   "homepage": "https://github.com/juddisjudd/exilecompass-addon-economy",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "kind": "addon",
   "entry": {
     "panel": "./dist/panel.js",
