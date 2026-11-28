@@ -60,6 +60,8 @@ export interface AddonBuild {
 export interface AddonFetchResponse {
   status: number;
   body: string;
+  /** Unix ms when `body` was downloaded. Set by `fetchCached` from ExileCompass 1.6.8. */
+  fetchedAt?: number;
 }
 
 export interface AddonHost {
@@ -70,6 +72,8 @@ export interface AddonHost {
   storage: {
     get(key: string): Promise<string | null>;
     set(key: string, value: string): Promise<void>;
+    /** Delete a key. Absent before ExileCompass 1.6.8. */
+    remove?(key: string): Promise<void>;
   };
   /** The player's imported build. Requires `builds.read`. */
   builds: {
@@ -90,6 +94,12 @@ export interface AddonHost {
      * Absent before ExileCompass 1.4.1.
      */
     fetchImage?(url: string): Promise<string>;
+    /**
+     * GET cached on disk by the host for up to `maxAgeSeconds` (60 s minimum),
+     * serving the stale copy when the network is down. Absent before
+     * ExileCompass 1.5.0.
+     */
+    fetchCached?(url: string, maxAgeSeconds?: number): Promise<AddonFetchResponse>;
   };
   /**
    * Which game the overlay currently targets (the footer PoE1/PoE2 switch).

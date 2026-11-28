@@ -7,6 +7,7 @@ import {
   formatValue,
   unitLabel,
   type Category,
+  type Fetch,
   type League,
   type PriceLine,
   type PriceTable,
@@ -24,6 +25,7 @@ const UNIT_ICONS: Record<string, string> = { chaos: chaosIcon, divine: divineIco
 const TABLE_TTL_MS = 60 * 60 * 1000;
 const LEAGUES_TTL_MS = 12 * 60 * 60 * 1000;
 const MAX_ROWS = 300;
+const TABLES_DROPPED_KEY = 'tables-dropped.v1';
 
 interface Pin {
   categoryId: string;
@@ -141,6 +143,34 @@ const mount: MountFn = async ({ root, host }) => {
   const writeJson = (key: string, value: unknown) => host.storage.set(key, JSON.stringify(value));
   const tableKey = (categoryId: string) => `table:${state.game}:${state.league}:${categoryId}`;
 
+  // Price tables go to the host's disk cache: storage is one file every add-on shares, rewritten whole on each set.
+  const tableFetch = (force: boolean): Fetch =>
+    net.fetchCached ? (url) => net.fetchCached!(url, force ? 0 : TABLE_TTL_MS / 1000) : net.fetch;
+
+  // Tables used to be kept in storage under `table:<game>:<league>:<category>`, and storage can't list its keys.
+  async function storedTableKeys(): Promise<string[]> {
+    if (await host.storage.get(TABLES_DROPPED_KEY)) return [];
+    const keys: string[] = [];
+    for (const game of ['poe1', 'poe2'] as const) {
+      const leagues = new Set<string>();
+      for (const key of [`leagues:${game}`, `leagues.v2:${game}`]) {
+        for (const l of (await readJson<{ leagues?: League[] }>(key))?.leagues ?? []) leagues.add(l.name);
+      }
+      const saved = await host.storage.get(`league:${game}`);
+      if (saved) leagues.add(saved);
+      for (const league of leagues) for (const c of CATEGORIES[game]) keys.push(`table:${game}:${league}:${c.id}`);
+      keys.push(`leagues:${game}`);
+    }
+    return keys;
+  }
+
+  async function dropStoredTables(keys: string[]): Promise<void> {
+    if (keys.length === 0) return;
+    const drop = (key: string) => (host.storage.remove ? host.storage.remove(key) : host.storage.set(key, ''));
+    for (const key of keys) if (await host.storage.get(key)) await drop(key);
+    await host.storage.set(TABLES_DROPPED_KEY, '1');
+  }
+
   // ── data ─────────────────────────────────────────────────────────────────
   async function loadLeagues(force = false): Promise<void> {
     // v2: the old key can hold a list built with the dropped `indexed` filter,
@@ -165,21 +195,23 @@ const mount: MountFn = async ({ root, host }) => {
 
   async function loadTable(category: Category, force = false): Promise<PriceTable | null> {
     const key = tableKey(category.id);
-    let table = state.tables.get(key) ?? (await readJson<PriceTable>(key));
+    let table = state.tables.get(key);
     const stale = !table || Date.now() - table.fetchedAt > TABLE_TTL_MS;
-    if (table) state.tables.set(key, table);
-    if (!stale && !force) return table;
+    if (table && !stale && !force) return table;
 
-    state.loading = true;
     state.error = '';
-    render();
+    // A disk-cache hit returns in milliseconds; showing "Loading…" for it would only flicker.
+    const showLoading = setTimeout(() => {
+      state.loading = true;
+      render();
+    }, 150);
     try {
-      table = await fetchTable(net.fetch, state.game, state.league, category);
+      table = await fetchTable(tableFetch(force), state.game, state.league, category);
       state.tables.set(key, table);
-      await writeJson(key, table);
     } catch (e) {
       state.error = `${category.label}: ${(e as Error).message}${table ? ' — showing cached prices' : ''}`;
     } finally {
+      clearTimeout(showLoading);
       state.loading = false;
     }
     return table ?? null;
@@ -395,6 +427,8 @@ const mount: MountFn = async ({ root, host }) => {
 
   render();
   gameApi.onChange((game) => void switchGame(game));
+  // Collected before switchGame, whose league refresh overwrites the list that names the ended leagues.
+  void dropStoredTables(await storedTableKeys());
   await switchGame(state.game);
 };
 

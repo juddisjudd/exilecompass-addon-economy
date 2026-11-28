@@ -25,14 +25,17 @@ Exile 2, following whichever game the overlay is set to.
   Pinned rows stay at the top across categories.
 - A filter box, and a cap of 300 visible rows for the big lists.
 
-Prices are cached per game/league/category for an hour and shown immediately
-from cache while a refresh runs in the background; a failed refresh keeps the
-cached values and says so.
+Prices are cached per game/league/category for an hour in the host's disk cache
+(`net.fetchCached`, ExileCompass 1.5.0+), not in add-on storage: storage is one
+file shared by every add-on and rewritten whole on each write. When poe.ninja
+can't be reached, the last copy is shown with its real age (ExileCompass 1.6.8+
+reports it). On older hosts prices are kept in memory while the panel is open.
+Version 0.3.1 deletes the tables that 0.3.0 and earlier kept in storage, once.
 
 ## Permissions
 
-- `storage.read` / `storage.write` — cached prices, pins, league and category
-  choices.
+- `storage.read` / `storage.write` — pins, league and category choices, and the
+  league list.
 - `game.read` — follow the overlay's PoE1/PoE2 switch.
 - `network.fetch:poe.ninja` — the host performs the HTTPS requests on the
   add-on's behalf (sandboxed add-on panels have no origin, so they can't reach

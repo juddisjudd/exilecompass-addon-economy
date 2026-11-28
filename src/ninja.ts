@@ -163,11 +163,11 @@ export function categoryFor(game: AddonGame, id: string): Category | undefined {
   return CATEGORIES[game].find((c) => c.id === id);
 }
 
-async function getJson<T>(fetch: Fetch, url: string): Promise<T> {
+async function getJson<T>(fetch: Fetch, url: string): Promise<{ data: T; fetchedAt: number }> {
   const res = await fetch(url);
   if (res.status !== 200) throw new Error(`poe.ninja returned HTTP ${res.status}`);
   try {
-    return JSON.parse(res.body) as T;
+    return { data: JSON.parse(res.body) as T, fetchedAt: res.fetchedAt ?? Date.now() };
   } catch {
     throw new Error('poe.ninja returned something that is not JSON');
   }
@@ -186,7 +186,7 @@ async function getJson<T>(fetch: Fetch, url: string): Promise<T> {
  * price-check add-on makes (its PLAN.md §2.1).
  */
 export async function fetchLeagues(fetch: Fetch, game: AddonGame): Promise<League[]> {
-  const data = await getJson<{ economyLeagues?: { name: string; displayName?: string }[] }>(
+  const { data } = await getJson<{ economyLeagues?: { name: string; displayName?: string }[] }>(
     fetch,
     `${NINJA}/${game}/api/data/index-state`,
   );
@@ -198,11 +198,12 @@ export async function fetchLeagues(fetch: Fetch, game: AddonGame): Promise<Leagu
 export async function fetchTable(fetch: Fetch, game: AddonGame, league: string, category: Category): Promise<PriceTable> {
   const path = category.kind === 'exchange' ? 'economy/exchange/current/overview' : 'economy/stash/current/item/overview';
   const url = `${NINJA}/${game}/api/${path}?league=${encodeURIComponent(league)}&type=${category.type}`;
+  const { data, fetchedAt } = await getJson<unknown>(fetch, url);
   const lines = category.kind === 'exchange'
-    ? parseExchange(await getJson<ExchangeOverview>(fetch, url), category)
-    : parseItems(await getJson<ItemOverview>(fetch, url));
+    ? parseExchange(data as ExchangeOverview, category)
+    : parseItems(data as ItemOverview);
   lines.sort((a, b) => b.value - a.value);
-  return { game, league, categoryId: category.id, fetchedAt: Date.now(), lines };
+  return { game, league, categoryId: category.id, fetchedAt, lines };
 }
 
 // Divination cards carry no image in the API; the CDN serves their art under
